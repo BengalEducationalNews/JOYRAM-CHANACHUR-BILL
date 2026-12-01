@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>JOYRAM CHANACHUR - Billing & Admin App</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- html2pdf.js CDN for Direct PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fff7ed;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Prevent iOS/Android auto-zoom on input focus */
+        input, select, textarea {
+            font-size: 16px !important;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #f97316;
+            border-radius: 9999px;
+        }
+        /* Print Styles */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #invoice-printable-area, #invoice-printable-area * {
+                visibility: visible;
+            }
+            #invoice-printable-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800 pb-20 md:pb-0">
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- COLORFUL BRANDED HEADER                                               -->
+    <!-- ===================================================================== -->
+    <header class="bg-gradient-to-r from-red-600 via-orange-600 to-amber-500 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 sm:py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <!-- Shop Brand Identity -->
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center shrink-0 shadow-inner">
+                        <i class="fa-solid fa-bowl-food text-2xl sm:text-3xl text-amber-200"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-xl sm:text-2xl font-black tracking-tight drop-shadow-sm">JOYRAM CHANACHUR</h1>
+                            <span class="hidden sm:inline-block bg-amber-300 text-red-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase">Billing Pro</span>
+                        </div>
+                        <p class="text-xs sm:text-sm font-medium text-amber-100 flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                            <span><i class="fa-solid fa-location-dot mr-1 text-amber-200"></i>MAKRA, NIKUNJAPUR, BANKURA</span>
+                            <span class="font-bold text-white"><i class="fa-solid fa-phone mr-1 text-amber-200"></i>9932948196</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Desktop Top Navigation -->
+                <div class="hidden md:flex items-center gap-2.5">
+                    <button type="button" id="desk-nav-billing" onclick="switchMainView('billing')"
+                        class="inline-flex items-center gap-2 bg-white text-orange-700 font-bold text-sm px-4 py-2.5 rounded-xl shadow-md transition">
+                        <i class="fa-solid fa-file-invoice"></i>
+                        <span>New Bill</span>
+                    </button>
+                    <button type="button" id="desk-nav-admin" onclick="openAdminAccess()"
+                        class="inline-flex items-center gap-2 bg-indigo-950/90 hover:bg-indigo-950 text-white font-bold text-sm px-4 py-2.5 rounded-xl border border-white/20 shadow-md transition">
+                        <i class="fa-solid fa-user-shield text-amber-300"></i>
+                        <span>Admin Panel</span>
+                        <span id="desk-bill-badge" class="bg-amber-400 text-slate-900 text-xs font-black px-2 py-0.5 rounded-full">0</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN WORKSPACE 1: BILLING & INVOICE ENTRY                             -->
+    <!-- ===================================================================== -->
+    <main id="billing-workspace" class="flex-grow max-w-6xl w-full mx-auto px-3 sm:px-4 py-5 sm:py-7">
+        <form id="billing-form" onsubmit="handleFinalSubmit(event)" class="space-y-5">
+
+            <!-- Auto Bill No & Billing Date Strip -->
+            <div class="bg-gradient-to-r from-amber-100 via-orange-100 to-rose-100 border-2 border-orange-300 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-orange-600 to-red-600 text-white flex items-center justify-center shadow">
+                        <i class="fa-solid fa-hashtag text-lg"></i>
+                    </div>
+                    <div>
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-orange-800 block">Auto-Generated Bill No</span>
+                        <input type="text" id="bill-no" readonly
+                            class="bg-transparent font-black text-xl sm:text-2xl text-red-700 outline-none w-48 cursor-default">
+                    </div>
+                </div>
+
+                <div class="w-full sm:w-56">
+                    <label for="billing-date" class="block text-[11px] font-extrabold uppercase tracking-wider text-orange-800 mb-1">
+                        <i class="fa-solid fa-calendar-day mr-1"></i>Billing Date
+                    </label>
+                    <input type="date" id="billing-date" required
+                        class="w-full bg-white border-2 border-orange-300 rounded-xl px-3.5 py-2 font-bold text-slate-800 focus:border-orange-600 outline-none shadow-sm">
+                </div>
+            </div>
+
+            <!-- Card 1: Customer Details -->
+            <section class="bg-white rounded-2xl shadow-md border-t-4 border-orange-500 p-4 sm:p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
+                            <i class="fa-solid fa-user"></i>
+                        </span>
+                        <span>Customer Details</span>
+                    </h2>
+                    <span id="returning-customer-pill" class="hidden text-xs font-bold bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full">
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i>Previous Due Auto-Filled
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Customer Name -->
+                    <div>
+                        <label for="customer-name" class="block text-xs font-bold uppercase text-slate-600 mb-1.5">
+                            Customer Name <span class="text-red-600">*</span>
+                        </label>
+                        <div class="relative">
+                            <input type="text" id="customer-name" required placeholder="Enter customer name"
+                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 font-semibold text-slate-900 focus:bg-white focus:border-orange-500 outline-none transition">
+                            <i class="fa-solid fa-user-tag text-orange-500 absolute left-3.5 top-3.5"></i>
+                        </div>
+                    </div>
+
+                    <!-- Mobile No -->
+                    <div>
+                        <label for="customer-mobile" class="block text-xs font-bold uppercase text-slate-600 mb-1.5">
+                            Mobile No
+                        </label>
+                        <div class="relative">
+                            <input type="tel" id="customer-mobile" oninput="checkExistingCustomerDue()" placeholder="10-digit mobile number"
+                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 font-semibold text-slate-900 focus:bg-white focus:border-orange-500 outline-none transition">
+                            <i class="fa-solid fa-mobile-screen-button text-orange-500 absolute left-3.5 top-3.5"></i>
+                        </div>
+                    </div>
+
+                    <!-- Address -->
+                    <div>
+                        <label for="customer-address" class="block text-xs font-bold uppercase text-slate-600 mb-1.5">
+                            Address
+                        </label>
+                        <div class="relative">
+                            <input type="text" id="customer-address" placeholder="Village / Town / Area"
+                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 font-semibold text-slate-900 focus:bg-white focus:border-orange-500 outline-none transition">
+                            <i class="fa-solid fa-map-pin text-orange-500 absolute left-3.5 top-3.5"></i>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Card 2: Product Entry (Mobile Card + Desktop Row Layout) -->
+            <section class="bg-white rounded-2xl shadow-md border-t-4 border-amber-500 p-4 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center">
+                            <i class="fa-solid fa-boxes-stacked"></i>
+                        </span>
+                        <span>Product Details</span>
+                    </h2>
+
+                    <button type="button" onclick="addProductRow()"
+                        class="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-md active:scale-95 transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Add Product</span>
+                    </button>
+                </div>
+
+                <!-- Quick Product Chips -->
+                <div class="mb-4">
+                    <span class="text-[11px] font-bold uppercase text-slate-400 block mb-1.5">Quick Tap to Add Item:</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="quickAddProduct('Special Jhal Chanachur 500g', 90)" class="text-xs font-semibold bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 px-3 py-1.5 rounded-full transition">+ Special Jhal 500g</button>
+                        <button type="button" onclick="quickAddProduct('Tok Jhal Misti Chanachur 500g', 95)" class="text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-full transition">+ Tok Jhal Misti 500g</button>
+                        <button type="button" onclick="quickAddProduct('Badam Bhaja 250g', 60)" class="text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 px-3 py-1.5 rounded-full transition">+ Badam Bhaja 250g</button>
+                        <button type="button" onclick="quickAddProduct('Bhujia Sev 500g', 85)" class="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-full transition">+ Bhujia Sev 500g</button>
+                    </div>
+                </div>
+
+                <!-- Product Rows Container -->
+                <div id="product-rows-container" class="space-y-3">
+                    <!-- Dynamic Product Cards/Rows Inserted Here -->
+                </div>
+            </section>
+
+            <!-- Card 3: Payment, Due Summary & Remarks -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Left: Remarks & Quick Notes -->
+                <div class="lg:col-span-5 bg-white rounded-2xl shadow-md border-t-4 border-indigo-500 p-4 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2 mb-3">
+                            <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                                <i class="fa-solid fa-comment-dots"></i>
+                            </span>
+                            <span>Remarks & Notes</span>
+                        </h2>
+                        <textarea id="remarks" rows="3" placeholder="Enter delivery notes, payment mode (Cash / UPI), or special remarks..."
+                            class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl p-3 font-medium text-slate-800 focus:bg-white focus:border-indigo-500 outline-none transition"></textarea>
+                    </div>
+
+                    <div class="mt-4 bg-indigo-50 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-900 flex items-start gap-2.5">
+                        <i class="fa-solid fa-cloud-arrow-up text-indigo-600 text-base mt-0.5"></i>
+                        <p><strong>Auto Cloud Sync:</strong> On Final Submit, bill details are automatically sent to your Formspree database and ready for PDF download.</p>
+                    </div>
+                </div>
+
+                <!-- Right: Colorful Financial Calculation Box -->
+                <div class="lg:col-span-7 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white rounded-2xl shadow-xl p-5 sm:p-6">
+                    <h2 class="text-base sm:text-lg font-extrabold text-amber-300 flex items-center gap-2 mb-4">
+                        <i class="fa-solid fa-calculator"></i>
+                        <span>Bill & Due Calculation</span>
+                    </h2>
+
+                    <div class="space-y-3.5">
+                        <!-- Total Bill -->
+                        <div class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-3 border border-white/10">
+                            <span class="text-sm font-bold text-slate-200">Total Bill (₹)</span>
+                            <span id="display-total-bill" class="text-xl sm:text-2xl font-black text-amber-300">₹ 0.00</span>
+                        </div>
+
+                        <!-- Customer Payment -->
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-emerald-500/15 rounded-xl px-4 py-3 border border-emerald-400/30">
+                            <label for="customer-payment" class="text-sm font-bold text-emerald-300">
+                                <i class="fa-solid fa-hand-holding-dollar mr-1.5"></i>Customer Payment (₹)
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="fillFullPayment()" class="text-[11px] font-bold bg-emerald-500 hover:bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg transition">Full Paid</button>
+                                <input type="number" id="customer-payment" min="0" step="0.01" value="0" oninput="recalculateTotals()"
+                                    class="w-36 sm:w-40 bg-white text-slate-900 font-black text-right rounded-xl px-3 py-2 border-2 border-emerald-400 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Current Due (Total Bill - Customer Payment) -->
+                        <div class="flex items-center justify-between bg-white/10 rounded-xl px-4 py-2.5 border border-white/10">
+                            <span class="text-sm font-semibold text-slate-300">Current Bill Due (₹)</span>
+                            <span id="display-current-due" class="text-lg font-extrabold text-rose-300">₹ 0.00</span>
+                        </div>
+
+                        <!-- Previous Due -->
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-amber-500/15 rounded-xl px-4 py-3 border border-amber-400/30">
+                            <label for="previous-due" class="text-sm font-bold text-amber-200">
+                                <i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Previous Due (₹)
+                            </label>
+                            <input type="number" id="previous-due" step="0.01" value="0" oninput="recalculateTotals()"
+                                class="w-full sm:w-40 bg-white text-slate-900 font-black text-right rounded-xl px-3 py-2 border-2 border-amber-400 focus:outline-none">
+                        </div>
+
+                        <!-- Grand Total Due -->
+                        <div class="flex items-center justify-between bg-gradient-to-r from-red-600 to-orange-600 rounded-xl px-4 py-3.5 shadow-lg border border-orange-400/40">
+                            <div>
+                                <span class="text-sm sm:text-base font-black uppercase tracking-wide block">Total Due (₹)</span>
+                                <span class="text-[11px] text-orange-100">Current Due + Previous Due</span>
+                            </div>
+                            <span id="display-total-due" class="text-2xl sm:text-3xl font-black text-white">₹ 0.00</span>
+                        </div>
+                    </div>
+
+                    <!-- Final Submit Button -->
+                    <div class="mt-6">
+                        <button type="submit" id="btn-final-submit"
+                            class="w-full bg-gradient-to-r from-emerald-500 via-green-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 active:scale-[0.99] text-white font-black text-base sm:text-lg py-4 px-6 rounded-2xl shadow-xl shadow-emerald-950/50 flex items-center justify-center gap-3 transition">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>FINAL SUBMIT & GENERATE BILL</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN WORKSPACE 2: COLORFUL ADMIN PANEL (PASSWORD: 1986)               -->
+    <!-- ===================================================================== -->
+    <section id="admin-workspace" class="hidden flex-grow max-w-6xl w-full mx-auto px-3 sm:px-4 py-5 sm:py-7 space-y-5">
+        <!-- Admin Header Card -->
+        <div class="bg-gradient-to-r from-indigo-700 via-purple-700 to-pink-600 text-white rounded-2xl p-4 sm:p-5 shadow-lg flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center">
+                    <i class="fa-solid fa-shield-halved text-xl text-amber-300"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg sm:text-xl font-black">Admin Control Panel</h2>
+                    <p class="text-xs text-indigo-100">JOYRAM CHANACHUR &bull; Search, Filter & Manage All Bills</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="exportFilteredBillsCSV()"
+                    class="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow transition">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Export Excel</span>
+                </button>
+                <button type="button" onclick="lockAdminPanel()"
+                    class="inline-flex items-center gap-1.5 bg-slate-900/80 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl transition">
+                    <i class="fa-solid fa-lock text-amber-300"></i>
+                    <span>Lock</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Colorful KPI Summary Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-gradient-to-br from-orange-500 to-amber-500 text-white rounded-2xl p-4 shadow-md">
+                <div class="flex items-center justify-between text-orange-100 text-xs font-extrabold uppercase">
+                    <span>Total Bills</span>
+                    <i class="fa-solid fa-receipt text-lg"></i>
+                </div>
+                <div id="kpi-total-bills" class="text-2xl sm:text-3xl font-black mt-2">0</div>
+                <div class="text-[11px] text-orange-100 mt-0.5">Matching bills</div>
+            </div>
+
+            <div class="bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-2xl p-4 shadow-md">
+                <div class="flex items-center justify-between text-blue-100 text-xs font-extrabold uppercase">
+                    <span>Total Sales</span>
+                    <i class="fa-solid fa-indian-rupee-sign text-lg"></i>
+                </div>
+                <div class="text-xl sm:text-2xl font-black mt-2">₹ <span id="kpi-total-sales">0.00</span></div>
+                <div class="text-[11px] text-blue-100 mt-0.5">Gross billed value</div>
+            </div>
+
+            <div class="bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-4 shadow-md">
+                <div class="flex items-center justify-between text-emerald-100 text-xs font-extrabold uppercase">
+                    <span>Collected</span>
+                    <i class="fa-solid fa-wallet text-lg"></i>
+                </div>
+                <div class="text-xl sm:text-2xl font-black mt-2">₹ <span id="kpi-total-paid">0.00</span></div>
+                <div class="text-[11px] text-emerald-100 mt-0.5">Total received</div>
+            </div>
+
+            <div class="bg-gradient-to-br from-rose-600 to-red-600 text-white rounded-2xl p-4 shadow-md">
+                <div class="flex items-center justify-between text-rose-100 text-xs font-extrabold uppercase">
+                    <span>Pending Due</span>
+                    <i class="fa-solid fa-circle-exclamation text-lg"></i>
+                </div>
+                <div class="text-xl sm:text-2xl font-black mt-2">₹ <span id="kpi-total-due">0.00</span></div>
+                <div class="text-[11px] text-rose-100 mt-0.5">Total balance due</div>
+            </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="bg-white rounded-2xl shadow-md border-t-4 border-indigo-600 p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-filter text-indigo-600"></i>
+                    <span>Search & Filter Customer Bills</span>
+                </h3>
+                <button type="button" onclick="resetAdminFilters()" class="text-xs font-bold text-indigo-600 hover:underline">
+                    Reset All
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                <div class="lg:col-span-5">
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Search Bill / Name / Mobile / Product</label>
+                    <div class="relative">
+                        <input type="text" id="admin-search" oninput="renderAdminBills()" placeholder="Search here..."
+                            class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl pl-9 pr-3 py-2 font-medium focus:bg-white focus:border-indigo-500 outline-none">
+                        <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-3"></i>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2">
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">From Date</label>
+                    <input type="date" id="admin-date-from" onchange="renderAdminBills()"
+                        class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2 font-medium focus:bg-white focus:border-indigo-500 outline-none">
+                </div>
+
+                <div class="lg:col-span-2">
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">To Date</label>
+                    <input type="date" id="admin-date-to" onchange="renderAdminBills()"
+                        class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2 font-medium focus:bg-white focus:border-indigo-500 outline-none">
+                </div>
+
+                <div class="lg:col-span-3">
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Payment Status</label>
+                    <select id="admin-status-filter" onchange="renderAdminBills()"
+                        class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-800 focus:bg-white focus:border-indigo-500 outline-none">
+                        <option value="ALL">All Bills</option>
+                        <option value="DUE">Due Pending (&gt; ₹0)</option>
+                        <option value="PAID">Fully Paid (₹0 Due)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filtered Bills List -->
+        <div id="admin-bills-container" class="space-y-3"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MOBILE BOTTOM NAVIGATION BAR                                          -->
+    <!-- ===================================================================== -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t-2 border-orange-200 shadow-2xl grid grid-cols-2">
+        <button type="button" id="mob-nav-billing" onclick="switchMainView('billing')"
+            class="flex flex-col items-center justify-center py-2.5 text-orange-600 font-extrabold text-xs bg-orange-50/70">
+            <i class="fa-solid fa-file-invoice text-lg mb-0.5"></i>
+            <span>New Bill</span>
+        </button>
+        <button type="button" id="mob-nav-admin" onclick="openAdminAccess()"
+            class="flex flex-col items-center justify-center py-2.5 text-slate-600 font-bold text-xs relative">
+            <i class="fa-solid fa-user-shield text-lg mb-0.5"></i>
+            <span>Admin Panel (<span id="mob-bill-badge">0</span>)</span>
+        </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: INVOICE PREVIEW, WHATSAPP SHARE & DIRECT PDF DOWNLOAD        -->
+    <!-- ===================================================================== -->
+    <div id="invoice-modal" class="fixed inset-0 z-40 hidden bg-slate-900/80 backdrop-blur-sm overflow-y-auto p-2 sm:p-6">
+        <div class="max-w-3xl mx-auto my-2 sm:my-4">
+            <!-- Action Buttons Bar -->
+            <div class="no-print bg-white rounded-2xl shadow-xl p-3 sm:p-4 mb-3 flex flex-wrap items-center justify-between gap-2.5 border-2 border-orange-200">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-check"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">Bill Generated!</h3>
+                        <p id="formspree-status-text" class="text-[11px] font-bold text-emerald-700">Synced with Formspree</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="downloadInvoicePDF()" id="btn-download-pdf"
+                        class="inline-flex items-center gap-1.5 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-md transition">
+                        <i class="fa-solid fa-file-pdf"></i>
+                        <span>Download PDF</span>
+                    </button>
+
+                    <button type="button" onclick="shareOnWhatsApp()"
+                        class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-md transition">
+                        <i class="fa-brands fa-whatsapp text-base"></i>
+                        <span>WhatsApp</span>
+                    </button>
+
+                    <button type="button" onclick="startNewBillFromModal()"
+                        class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-md transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>New Bill</span>
+                    </button>
+
+                    <button type="button" onclick="closeInvoiceModal()"
+                        class="p-2.5 text-slate-500 hover:text-slate-800 bg-slate-100 rounded-xl">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Printable Colorful A4 Invoice -->
+            <div id="invoice-printable-area" class="bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-300 text-slate-800">
+                <!-- Invoice Top Banner -->
+                <div class="bg-gradient-to-r from-red-700 via-orange-600 to-amber-500 text-white p-5 sm:p-7">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="inline-block bg-white/20 text-amber-100 text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full mb-1">Tax / Retail Invoice</span>
+                            <h1 class="text-2xl sm:text-3xl font-black tracking-tight">JOYRAM CHANACHUR</h1>
+                            <p class="text-xs sm:text-sm text-amber-100 font-semibold mt-0.5">MAKRA, NIKUNJAPUR, BANKURA</p>
+                            <p class="text-xs sm:text-sm text-white font-bold mt-0.5">Mobile No: 9932948196</p>
+                        </div>
+                        <div class="bg-white text-slate-900 rounded-xl p-3 sm:text-right shadow-md shrink-0">
+                            <div class="text-[10px] font-extrabold uppercase text-orange-600">Invoice / Bill No</div>
+                            <div id="inv-bill-no" class="text-lg font-black text-red-700">JC-2026-0001</div>
+                            <div class="text-xs font-bold text-slate-600 mt-1">Date: <span id="inv-date">01/12/2026</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-5 sm:p-7 space-y-5">
+                    <!-- Customer Info Box -->
+                    <div class="bg-orange-50/70 border border-orange-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase text-orange-700 block">Billed To (Customer)</span>
+                            <div id="inv-cust-name" class="text-base font-black text-slate-900 mt-0.5">Customer Name</div>
+                            <div id="inv-cust-address" class="text-xs font-medium text-slate-600 mt-0.5">Address</div>
+                        </div>
+                        <div class="sm:text-right flex flex-col justify-center">
+                            <span class="text-[10px] font-extrabold uppercase text-orange-700 block">Customer Mobile</span>
+                            <div id="inv-cust-mobile" class="text-sm font-extrabold text-slate-800 mt-0.5">9999999999</div>
+                        </div>
+                    </div>
+
+                    <!-- Itemized Product Table -->
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900 text-white text-xs uppercase">
+                                    <th class="py-2.5 px-3 font-bold">#</th>
+                                    <th class="py-2.5 px-3 font-bold">Product Name</th>
+                                    <th class="py-2.5 px-3 font-bold text-right">Qty</th>
+                                    <th class="py-2.5 px-3 font-bold text-right">Price (₹)</th>
+                                    <th class="py-2.5 px-3 font-bold text-right">Total (₹)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inv-items-tbody" class="divide-y divide-slate-200 text-xs sm:text-sm font-medium">
+                                <!-- Rows injected dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Summary & Remarks -->
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start pt-1">
+                        <div class="sm:col-span-6 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                            <span class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Remarks</span>
+                            <p id="inv-remarks" class="text-xs font-semibold text-slate-700">No remarks</p>
+                        </div>
+
+                        <div class="sm:col-span-6 space-y-2 text-xs sm:text-sm">
+                            <div class="flex justify-between px-3 py-1.5 bg-slate-100 rounded-lg font-bold">
+                                <span>Total Bill:</span>
+                                <span id="inv-total-bill">₹ 0.00</span>
+                            </div>
+                            <div class="flex justify-between px-3 py-1.5 bg-emerald-50 text-emerald-800 rounded-lg font-bold">
+                                <span>Customer Payment:</span>
+                                <span id="inv-cust-payment">₹ 0.00</span>
+                            </div>
+                            <div class="flex justify-between px-3 py-1.5 bg-slate-50 rounded-lg font-semibold text-slate-600">
+                                <span>Current Due:</span>
+                                <span id="inv-current-due">₹ 0.00</span>
+                            </div>
+                            <div class="flex justify-between px-3 py-1.5 bg-amber-50 text-amber-900 rounded-lg font-semibold">
+                                <span>Previous Due:</span>
+                                <span id="inv-prev-due">₹ 0.00</span>
+                            </div>
+                            <div class="flex justify-between px-3.5 py-2.5 bg-gradient-to-r from-red-600 to-orange-600 text-white rounded-xl font-black text-base shadow">
+                                <span>Total Due:</span>
+                                <span id="inv-total-due">₹ 0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer Signature -->
+                    <div class="pt-6 border-t border-slate-200 flex items-end justify-between text-xs text-slate-500">
+                        <div>
+                            <p class="font-bold text-slate-700">Thank you for your business!</p>
+                            <p>JOYRAM CHANACHUR &bull; Bankura</p>
+                        </div>
+                        <div class="text-right">
+                            <div class="w-32 border-b border-slate-400 mb-1 ml-auto"></div>
+                            <span class="font-bold text-slate-700">Authorized Signature</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: ADMIN PASSWORD PROMPT (Password: 1986)                       -->
+    <!-- ===================================================================== -->
+    <div id="admin-password-modal" class="fixed inset-0 z-50 hidden bg-slate-900/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border-2 border-indigo-200 max-w-sm w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                        <i class="fa-solid fa-key text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-black text-slate-900 text-lg">Admin Access</h3>
+                        <p class="text-[11px] text-slate-500">Protected Area</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closePasswordModal()" class="p-2 text-slate-400 hover:text-slate-700 rounded-xl">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="verifyAdminPassword(event)" class="space-y-4">
+                <div>
+                    <label for="admin-pass-input" class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Enter Admin Password</label>
+                    <input type="password" id="admin-pass-input" inputmode="numeric" placeholder="••••" required
+                        class="w-full bg-slate-50 border-2 border-indigo-200 rounded-xl px-4 py-3 text-center text-xl font-black tracking-widest focus:bg-white focus:border-indigo-600 outline-none">
+                </div>
+                <button type="submit"
+                    class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black py-3 rounded-xl shadow-lg transition">
+                    UNLOCK ADMIN PANEL
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: UPDATE PAYMENT INSIDE ADMIN PANEL                            -->
+    <!-- ===================================================================== -->
+    <div id="edit-payment-modal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border-2 border-emerald-200 max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-black text-slate-900 text-lg">Update Payment & Due</h3>
+                <button type="button" onclick="closeEditPaymentModal()" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div id="edit-pay-info" class="bg-amber-50 rounded-xl p-3 border border-amber-200 text-xs space-y-1 mb-4 font-semibold text-slate-700"></div>
+            <form onsubmit="saveUpdatedPayment(event)" class="space-y-4">
+                <input type="hidden" id="edit-pay-bill-no">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Total Customer Payment Received (₹)</label>
+                    <input type="number" id="edit-pay-amount" min="0" step="0.01" required
+                        class="w-full bg-white border-2 border-emerald-400 rounded-xl px-3.5 py-2.5 font-black text-emerald-700 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Remarks</label>
+                    <input type="text" id="edit-pay-remarks"
+                        class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3.5 py-2 font-medium focus:border-indigo-500 outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditPaymentModal()" class="px-4 py-2.5 text-sm font-bold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 text-sm font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow">Save Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+    <!-- ===================================================================== -->
+    <script>
+        const STORAGE_COUNTER_KEY = 'joyram_chanachur_bill_counter';
+        const STORAGE_BILLS_KEY = 'joyram_chanachur_saved_bills';
+        const ADMIN_PASSWORD = '1986';
+        const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mzerlqjb';
+
+        let currentActiveBillData = null;
+        let isAdminUnlocked = false;
+        let pendingDeleteBillNo = null;
+
+        // Initialize App on Load
+        window.addEventListener('DOMContentLoaded', () => {
+            initializeBillNumberAndDate();
+            addProductRow();
+            updateBillBadges();
+        });
+
+        // Toast Notification Helper
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error'
+                ? 'bg-red-600 border-red-400'
+                : 'bg-emerald-600 border-emerald-400';
+
+            toast.className = `${bgClass} text-white border px-4 py-3 rounded-2xl shadow-xl font-bold text-xs sm:text-sm flex items-center gap-2.5 transition-all duration-300`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Format Numbers & Dates
+        function formatCurrency(num) {
+            return (parseFloat(num) || 0).toFixed(2);
+        }
+
+        function formatDisplayDate(isoDate) {
+            if (!isoDate) return '';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        // Auto Bill Number & Today's Date
+        function initializeBillNumberAndDate() {
+            const counter = parseInt(localStorage.getItem(STORAGE_COUNTER_KEY) || '1', 10);
+            const year = new Date().getFullYear();
+            const padded = String(counter).padStart(4, '0');
+            document.getElementById('bill-no').value = `JC-${year}-${padded}`;
+
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            document.getElementById('billing-date').value = `${yyyy}-${mm}-${dd}`;
+        }
+
+        function incrementBillCounter() {
+            const counter = parseInt(localStorage.getItem(STORAGE_COUNTER_KEY) || '1', 10);
+            localStorage.setItem(STORAGE_COUNTER_KEY, String(counter + 1));
+        }
+
+        // Auto-fill Previous Due if Customer Mobile matches a past record
+        function checkExistingCustomerDue() {
+            const mobile = document.getElementById('customer-mobile').value.trim();
+            const pill = document.getElementById('returning-customer-pill');
+            if (mobile.length < 6) {
+                pill.classList.add('hidden');
+                return;
+            }
+            const bills = JSON.parse(localStorage.getItem(STORAGE_BILLS_KEY) || '[]');
+            const lastBill = bills.find(b => b.customerMobile && b.customerMobile.includes(mobile));
+            if (lastBill) {
+                if (!document.getElementById('customer-name').value.trim()) {
+                    document.getElementById('customer-name').value = lastBill.customerName;
+                }
+                if (!document.getElementById('customer-address').value.trim() && lastBill.customerAddress !== 'N/A') {
+                    document.getElementById('customer-address').value = lastBill.customerAddress;
+                }
+                document.getElementById('previous-due').value = formatCurrency(lastBill.totalDue);
+                pill.classList.remove('hidden');
+                recalculateTotals();
+            } else {
+                pill.classList.add('hidden');
+            }
+        }
+
+        // Dynamic Product Row Builder (Mobile-Friendly Card Grid)
+        function addProductRow(defaultName = '', defaultPrice = '') {
+            const container = document.getElementById('product-rows-container');
+            const row = document.createElement('div');
+            row.className = 'product-row bg-orange-50/50 border-2 border-orange-200/80 rounded-2xl p-3 sm:p-3.5 transition';
+
+            row.innerHTML = `
+                <div class="grid grid-cols-12 gap-2.5 items-end">
+                    <div class="col-span-12 sm:col-span-5">
+                        <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Product Name *</label>
+                        <input type="text" required placeholder="e.g. Special Jhal Chanachur" value="${defaultName}"
+                            class="prod-name w-full bg-white border-2 border-slate-200 rounded-xl px-3 py-2 font-bold text-slate-900 focus:border-orange-500 outline-none">
+                    </div>
+
+                    <div class="col-span-4 sm:col-span-2">
+                        <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Qty *</label>
+                        <input type="number" min="0.01" step="0.01" value="1" required oninput="recalculateTotals()"
+                            class="prod-qty w-full bg-white border-2 border-slate-200 rounded-xl px-2.5 py-2 font-black text-center text-slate-900 focus:border-orange-500 outline-none">
+                    </div>
+
+                    <div class="col-span-4 sm:col-span-2">
+                        <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Price (₹) *</label>
+                        <input type="number" min="0" step="0.01" value="${defaultPrice}" placeholder="0.00" required oninput="recalculateTotals()"
+                            class="prod-price w-full bg-white border-2 border-slate-200 rounded-xl px-2.5 py-2 font-black text-right text-slate-900 focus:border-orange-500 outline-none">
+                    </div>
+
+                    <div class="col-span-4 sm:col-span-3 flex items-center justify-between gap-2 bg-white border-2 border-amber-200 rounded-xl px-3 py-2">
+                        <div>
+                            <span class="block text-[9px] font-extrabold uppercase text-amber-700">Total</span>
+                            <span class="prod-total text-sm font-black text-slate-900">₹0.00</span>
+                        </div>
+                        <button type="button" onclick="removeProductRow(this)" title="Remove Item"
+                            class="w-8 h-8 rounded-lg bg-red-100 hover:bg-red-600 text-red-600 hover:text-white flex items-center justify-center transition shrink-0">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            container.appendChild(row);
+            recalculateTotals();
+        }
+
+        function quickAddProduct(name, price) {
+            const rows = document.querySelectorAll('#product-rows-container .product-row');
+            if (rows.length === 1) {
+                const firstName = rows[0].querySelector('.prod-name').value.trim();
+                const firstPrice = rows[0].querySelector('.prod-price').value.trim();
+                if (!firstName && !firstPrice) {
+                    rows[0].querySelector('.prod-name').value = name;
+                    rows[0].querySelector('.prod-price').value = price;
+                    recalculateTotals();
+                    return;
+                }
+            }
+            addProductRow(name, price);
+        }
+
+        function removeProductRow(btn) {
+            const container = document.getElementById('product-rows-container');
+            if (container.children.length <= 1) {
+                showToast('At least one product is required.', 'error');
+                return;
+            }
+            btn.closest('.product-row').remove();
+            recalculateTotals();
+        }
+
+        function fillFullPayment() {
+            const totalBillText = document.getElementById('display-total-bill').textContent.replace('₹', '').trim();
+            document.getElementById('customer-payment').value = parseFloat(totalBillText) || 0;
+            recalculateTotals();
+        }
+
+        // Real-Time Calculation Engine
+        function recalculateTotals() {
+            const rows = document.querySelectorAll('#product-rows-container .product-row');
+            let totalBill = 0;
+
+            rows.forEach(row => {
+                const qty = parseFloat(row.querySelector('.prod-qty').value) || 0;
+                const price = parseFloat(row.querySelector('.prod-price').value) || 0;
+                const rowAmount = qty * price;
+                totalBill += rowAmount;
+                row.querySelector('.prod-total').textContent = `₹${formatCurrency(rowAmount)}`;
+            });
+
+            const customerPayment = parseFloat(document.getElementById('customer-payment').value) || 0;
+            const previousDue = parseFloat(document.getElementById('previous-due').value) || 0;
+            const currentDue = totalBill - customerPayment;
+            const totalDue = currentDue + previousDue;
+
+            document.getElementById('display-total-bill').textContent = `₹ ${formatCurrency(totalBill)}`;
+            document.getElementById('display-current-due').textContent = `₹ ${formatCurrency(currentDue)}`;
+            document.getElementById('display-total-due').textContent = `₹ ${formatCurrency(totalDue)}`;
+        }
+
+        // Final Submit Handler -> Sends to Formspree + Saves Locally + Opens Invoice
+        async function handleFinalSubmit(event) {
+            event.preventDefault();
+
+            const customerName = document.getElementById('customer-name').value.trim();
+            if (!customerName) {
+                showToast('Please enter Customer Name.', 'error');
+                return;
+            }
+
+            const rows = document.querySelectorAll('#product-rows-container .product-row');
+            const items = [];
+            let totalBill = 0;
+
+            for (let row of rows) {
+                const name = row.querySelector('.prod-name').value.trim();
+                const qty = parseFloat(row.querySelector('.prod-qty').value) || 0;
+                const price = parseFloat(row.querySelector('.prod-price').value) || 0;
+
+                if (!name || qty <= 0) {
+                    showToast('Enter valid product name & quantity.', 'error');
+                    return;
+                }
+
+                const amount = qty * price;
+                totalBill += amount;
+                items.push({ name, qty, price, amount });
+            }
+
+            const customerPayment = parseFloat(document.getElementById('customer-payment').value) || 0;
+            const previousDue = parseFloat(document.getElementById('previous-due').value) || 0;
+            const currentDue = totalBill - customerPayment;
+            const totalDue = currentDue + previousDue;
+
+            const billData = {
+                billNo: document.getElementById('bill-no').value,
+                billingDate: document.getElementById('billing-date').value,
+                customerName: customerName,
+                customerMobile: document.getElementById('customer-mobile').value.trim() || 'N/A',
+                customerAddress: document.getElementById('customer-address').value.trim() || 'N/A',
+                items: items,
+                totalBill: totalBill,
+                customerPayment: customerPayment,
+                currentDue: currentDue,
+                previousDue: previousDue,
+                totalDue: totalDue,
+                remarks: document.getElementById('remarks').value.trim() || 'No remarks',
+                formspreeSynced: false,
+                createdAt: new Date().toISOString()
+            };
+
+            const submitBtn = document.getElementById('btn-final-submit');
+            const originalHTML = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>SUBMITTING BILL...</span>`;
+
+            const synced = await sendBillToFormspree(billData);
+            billData.formspreeSynced = synced;
+
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalHTML;
+
+            // Save locally and advance Bill No
+            const existingBills = JSON.parse(localStorage.getItem(STORAGE_BILLS_KEY) || '[]');
+            existingBills.unshift(billData);
+            localStorage.setItem(STORAGE_BILLS_KEY, JSON.stringify(existingBills));
+            incrementBillCounter();
+            updateBillBadges();
+
+            currentActiveBillData = billData;
+            renderInvoicePreview(billData);
+
+            const statusEl = document.getElementById('formspree-status-text');
+            if (synced) {
+                statusEl.textContent = 'Sent to Formspree & Saved!';
+                statusEl.className = 'text-[11px] font-bold text-emerald-700';
+                showToast(`Bill ${billData.billNo} generated & sent!`);
+            } else {
+                statusEl.textContent = 'Saved on Device (Offline Mode)';
+                statusEl.className = 'text-[11px] font-bold text-amber-700';
+                showToast(`Bill ${billData.billNo} saved on device!`);
+            }
+
+            document.getElementById('invoice-modal').classList.remove('hidden');
+        }
+
+        // Send Structured Data to Formspree
+        async function sendBillToFormspree(billData) {
+            const productSummary = billData.items
+                .map((item, idx) => `${idx + 1}. ${item.name} (Qty: ${item.qty} x ₹${formatCurrency(item.price)} = ₹${formatCurrency(item.amount)})`)
+                .join('\n');
+
+            const payload = {
+                _subject: `JOYRAM CHANACHUR Bill ${billData.billNo} - ${billData.customerName}`,
+                Shop: 'JOYRAM CHANACHUR, MAKRA, NIKUNJAPUR, BANKURA (9932948196)',
+                Bill_No: billData.billNo,
+                Billing_Date: formatDisplayDate(billData.billingDate),
+                Customer_Name: billData.customerName,
+                Mobile_No: billData.customerMobile,
+                Address: billData.customerAddress,
+                Products: productSummary,
+                Total_Bill: `₹ ${formatCurrency(billData.totalBill)}`,
+                Customer_Payment: `₹ ${formatCurrency(billData.customerPayment)}`,
+                Current_Due: `₹ ${formatCurrency(billData.currentDue)}`,
+                Previous_Due: `₹ ${formatCurrency(billData.previousDue)}`,
+                Total_Due: `₹ ${formatCurrency(billData.totalDue)}`,
+                Remarks: billData.remarks
+            };
+
+            try {
+                const res = await fetch(FORMSPREE_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                return res.ok;
+            } catch (err) {
+                return false;
+            }
+        }
+
+        // Populate Invoice Preview Modal
+        function renderInvoicePreview(bill) {
+            document.getElementById('inv-bill-no').textContent = bill.billNo;
+            document.getElementById('inv-date').textContent = formatDisplayDate(bill.billingDate);
+            document.getElementById('inv-cust-name').textContent = bill.customerName;
+            document.getElementById('inv-cust-mobile').textContent = bill.customerMobile;
+            document.getElementById('inv-cust-address').textContent = bill.customerAddress;
+            document.getElementById('inv-remarks').textContent = bill.remarks;
+
+            const tbody = document.getElementById('inv-items-tbody');
+            tbody.innerHTML = bill.items.map((item, idx) => `
+                <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-orange-50/40'}">
+                    <td class="py-2.5 px-3 font-bold text-slate-500">${idx + 1}</td>
+                    <td class="py-2.5 px-3 font-bold text-slate-900">${item.name}</td>
+                    <td class="py-2.5 px-3 text-right">${item.qty}</td>
+                    <td class="py-2.5 px-3 text-right">₹${formatCurrency(item.price)}</td>
+                    <td class="py-2.5 px-3 text-right font-extrabold text-slate-900">₹${formatCurrency(item.amount)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('inv-total-bill').textContent = `₹ ${formatCurrency(bill.totalBill)}`;
+            document.getElementById('inv-cust-payment').textContent = `₹ ${formatCurrency(bill.customerPayment)}`;
+            document.getElementById('inv-current-due').textContent = `₹ ${formatCurrency(bill.currentDue)}`;
+            document.getElementById('inv-prev-due').textContent = `₹ ${formatCurrency(bill.previousDue)}`;
+            document.getElementById('inv-total-due').textContent = `₹ ${formatCurrency(bill.totalDue)}`;
+        }
+
+        // Direct PDF Download via html2pdf.js
+        function downloadInvoicePDF() {
+            if (!currentActiveBillData) return;
+            const element = document.getElementById('invoice-printable-area');
+            const btn = document.getElementById('btn-download-pdf');
+            const origHTML = btn.innerHTML;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Creating PDF...</span>`;
+
+            const opt = {
+                margin: [8, 8, 8, 8],
+                filename: `${currentActiveBillData.billNo}_${currentActiveBillData.customerName.replace(/\s+/g, '_')}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                btn.innerHTML = origHTML;
+                showToast('PDF Downloaded!');
+            }).catch(() => {
+                btn.innerHTML = origHTML;
+                window.print();
+            });
+        }
+
+        // Share Bill Summary via WhatsApp
+        function shareOnWhatsApp() {
+            if (!currentActiveBillData) return;
+            const b = currentActiveBillData;
+            const itemsText = b.items.map((i, idx) => `${idx + 1}. ${i.name} (${i.qty} x ₹${formatCurrency(i.price)}) = ₹${formatCurrency(i.amount)}`).join('\n');
+            const msg = `*JOYRAM CHANACHUR*\nMAKRA, NIKUNJAPUR, BANKURA\nMob: 9932948196\n----------------------------\n*Bill No:* ${b.billNo}\n*Date:* ${formatDisplayDate(b.billingDate)}\n*Customer:* ${b.customerName}\n----------------------------\n*Items:*\n${itemsText}\n----------------------------\n*Total Bill:* ₹${formatCurrency(b.totalBill)}\n*Paid:* ₹${formatCurrency(b.customerPayment)}\n*Previous Due:* ₹${formatCurrency(b.previousDue)}\n*TOTAL DUE:* ₹${formatCurrency(b.totalDue)}\n*Remarks:* ${b.remarks}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        function closeInvoiceModal() {
+            document.getElementById('invoice-modal').classList.add('hidden');
+        }
+
+        function startNewBillFromModal() {
+            closeInvoiceModal();
+            document.getElementById('billing-form').reset();
+            document.getElementById('product-rows-container').innerHTML = '';
+            document.getElementById('returning-customer-pill').classList.add('hidden');
+            initializeBillNumberAndDate();
+            addProductRow();
+            recalculateTotals();
+            switchMainView('billing');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ===================================================================== -->
+        // ADMIN PANEL LOGIC (PASSWORD: 1986)                                    -->
+        // ===================================================================== -->
+        function updateBillBadges() {
+            const bills = JSON.parse(localStorage.getItem(STORAGE_BILLS_KEY) || '[]');
+            document.getElementById('desk-bill-badge').textContent = bills.length;
+            document.getElementById('mob-bill-badge').textContent = bills.length;
+        }
+
+        function switchMainView(view) {
+            const billingEl = document.getElementById('billing-workspace');
+            const adminEl = document.getElementById('admin-workspace');
+
+            const deskBill = document.getElementById('desk-nav-billing');
+            const deskAdmin = document.getElementById('desk-nav-admin');
+            const mobBill = document.getElementById('mob-nav-billing');
+            const mobAdmin = document.getElementById('mob-nav-admin');
+
+            if (view === 'admin') {
+                billingEl.classList.add('hidden');
+                adminEl.classList.remove('hidden');
+
+                deskAdmin.className = 'inline-flex items-center gap-2 bg-white text-indigo-800 font-bold text-sm px-4 py-2.5 rounded-xl shadow-md transition';
+                deskBill.className = 'inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white font-bold text-sm px-4 py-2.5 rounded-xl border border-white/25 transition';
+
+                mobAdmin.className = 'flex flex-col items-center justify-center py-2.5 text-indigo-700 font-extrabold text-xs bg-indigo-50/80';
+                mobBill.className = 'flex flex-col items-center justify-center py-2.5 text-slate-600 font-bold text-xs';
+
+                renderAdminBills();
+            } else {
+                adminEl.classList.add('hidden');
+                billingEl.classList.remove('hidden');
+
+                deskBill.className = 'inline-flex items-center gap-2 bg-white text-orange-700 font-bold text-sm px-4 py-2.5 rounded-xl shadow-md transition';
+                deskAdmin.className = 'inline-flex items-center gap-2 bg-indigo-950/90 hover:bg-indigo-950 text-white font-bold text-sm px-4 py-2.5 rounded-xl border border-white/20 shadow-md transition';
+
+                mobBill.className = 'flex flex-col items-center justify-center py-2.5 text-orange-600 font-extrabold text-xs bg-orange-50/70';
+                mobAdmin.className = 'flex flex-col items-center justify-center py-2.5 text-slate-600 font-bold text-xs';
+            }
+        }
+
+        function openAdminAccess() {
+            if (isAdminUnlocked) {
+                switchMainView('admin');
+                return;
+            }
+            document.getElementById('admin-pass-input').value = '';
+            document.getElementById('admin-password-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('admin-pass-input').focus(), 100);
+        }
+
+        function closePasswordModal() {
+            document.getElementById('admin-password-modal').classList.add('hidden');
+        }
+
+        function verifyAdminPassword(event) {
+            event.preventDefault();
+            const pass = document.getElementById('admin-pass-input').value.trim();
+            if (pass === ADMIN_PASSWORD) {
+                isAdminUnlocked = true;
+                closePasswordModal();
+                switchMainView('admin');
+                showToast('Welcome to Admin Panel!');
+            } else {
+                showToast('Incorrect Password! Enter 1986.', 'error');
+                document.getElementById('admin-pass-input').value = '';
+                document.getElementById('admin-pass-input').focus();
+            }
+        }
+
+        function lockAdminPanel() {
+            isAdminUnlocked = false;
+            switchMainView('billing');
+            showToast('Admin Panel Locked.');
+        }
+
+        function resetAdminFilters() {
+            document.getElementById('admin-search').value = '';
+            document.getElementById('admin-date-from').value = '';
+            document.getElementById('admin-date-to').value = '';
+            document.getElementById('admin-status-filter').value = 'ALL';
+            renderAdminBills();
+        }
+
+        function getFilteredBills() {
+            const bills = JSON.parse(localStorage.getItem(STORAGE_BILLS_KEY) || '[]');
+            const query = (document.getElementById('admin-search').value || '').toLowerCase().trim();
+            const dateFrom = document.getElementById('admin-date-from').value;
+            const dateTo = document.getElementById('admin-date-to').value;
+            const statusFilter = document.getElementById('admin-status-filter').value;
+
+            return bills.filter(b => {
+                const matchesQuery = !query ||
+                    b.billNo.toLowerCase().includes(query) ||
+                    b.customerName.toLowerCase().includes(query) ||
+                    (b.customerMobile && b.customerMobile.toLowerCase().includes(query)) ||
+                    (b.customerAddress && b.customerAddress.toLowerCase().includes(query)) ||
+                    b.items.some(i => i.name.toLowerCase().includes(query));
+
+                const matchesFrom = !dateFrom || b.billingDate >= dateFrom;
+                const matchesTo = !dateTo || b.billingDate <= dateTo;
+
+                const dueVal = parseFloat(b.totalDue) || 0;
+                let matchesStatus = true;
+                if (statusFilter === 'DUE') matchesStatus = dueVal > 0.009;
+                if (statusFilter === 'PAID') matchesStatus = dueVal <= 0.009;
+
+                return matchesQuery && matchesFrom && matchesTo && matchesStatus;
+            });
+        }
+
+        function renderAdminBills() {
+            const filtered = getFilteredBills();
+            const container = document.getElementById('admin-bills-container');
+
+            let totalSales = 0, totalPaid = 0, totalDue = 0;
+            filtered.forEach(b => {
+                totalSales += parseFloat(b.totalBill) || 0;
+                totalPaid += parseFloat(b.customerPayment) || 0;
+                totalDue += parseFloat(b.totalDue) || 0;
+            });
+
+            document.getElementById('kpi-total-bills').textContent = filtered.length;
+            document.getElementById('kpi-total-sales').textContent = formatCurrency(totalSales);
+            document.getElementById('kpi-total-paid').textContent = formatCurrency(totalPaid);
+            document.getElementById('kpi-total-due').textContent = formatCurrency(totalDue);
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-10 text-center text-slate-500">
+                        <i class="fa-solid fa-folder-open text-3xl text-slate-300 mb-2"></i>
+                        <p class="font-bold text-slate-700">No bills found</p>
+                        <p class="text-xs mt-1">Create a new bill or clear your search filters.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(bill => {
+                const isDue = (parseFloat(bill.totalDue) || 0) > 0.009;
+                const statusBadge = isDue
+                    ? `<span class="text-[10px] font-black bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full">DUE PENDING</span>`
+                    : `<span class="text-[10px] font-black bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full">PAID</span>`;
+
+                const itemsList = bill.items.map(i => `${i.name} (${i.qty})`).join(', ');
+                const confirming = pendingDeleteBillNo === bill.billNo;
+
+                return `
+                <div class="bg-white rounded-2xl border-l-4 ${isDue ? 'border-l-red-500' : 'border-l-emerald-500'} border border-slate-200 shadow-sm p-4 space-y-3">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-black bg-orange-100 text-orange-800 px-2.5 py-0.5 rounded-lg">${bill.billNo}</span>
+                                <span class="text-xs font-bold text-slate-500">${formatDisplayDate(bill.billingDate)}</span>
+                                ${statusBadge}
+                            </div>
+                            <h4 class="text-base font-black text-slate-900">${bill.customerName}</h4>
+                            <p class="text-xs text-slate-600 font-medium">
+                                <i class="fa-solid fa-phone text-orange-500 mr-1"></i>${bill.customerMobile} &bull;
+                                <i class="fa-solid fa-location-dot text-orange-500 mr-1"></i>${bill.customerAddress}
+                            </p>
+                            <p class="text-xs text-slate-500"><strong class="text-slate-700">Items:</strong> ${itemsList}</p>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                            <div class="grid grid-cols-3 gap-2.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-center">
+                                <div>
+                                    <span class="block text-[10px] font-bold uppercase text-slate-400">Bill</span>
+                                    <span class="text-xs sm:text-sm font-black text-slate-800">₹${formatCurrency(bill.totalBill)}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] font-bold uppercase text-slate-400">Paid</span>
+                                    <span class="text-xs sm:text-sm font-black text-emerald-700">₹${formatCurrency(bill.customerPayment)}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] font-bold uppercase text-slate-400">Due</span>
+                                    <span class="text-xs sm:text-sm font-black ${isDue ? 'text-red-600' : 'text-slate-600'}">₹${formatCurrency(bill.totalDue)}</span>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="openBillPreviewByNo('${bill.billNo}')"
+                                    class="inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition">
+                                    <i class="fa-solid fa-file-pdf"></i>
+                                    <span>PDF / View</span>
+                                </button>
+                                <button type="button" onclick="openEditPaymentModal('${bill.billNo}')"
+                                    class="inline-flex items-center gap-1 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold px-3 py-2 rounded-xl transition">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    <span>Pay</span>
+                                </button>
+                                ${confirming ? `
+                                    <button type="button" onclick="confirmDeleteBill('${bill.billNo}')"
+                                        class="bg-red-600 text-white text-xs font-black px-3 py-2 rounded-xl">
+                                        Confirm?
+                                    </button>
+                                ` : `
+                                    <button type="button" onclick="requestDeleteBill('${bill.billNo}')"
+                                        class="p-2 text-red-500 hover:bg-red-50 rounded-xl transition" title="Delete">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function openBillPreviewByNo(billNo) {
+            const bills = JSON.parse(localStorage.getItem(STORAGE_BILLS_KEY) || '[]');
+            const bill = bills.find(b => b.billNo === billNo);
+            if (!bill) return;
+            currentActiveBillData = bill;
+            renderInvoicePreview(bill);
+            document.getElementById('formspree-status-text').textContent = bill.formspreeSynced
+                ? 'Synced with Formspree'
+                : 'Stored on Device';
+            document.getElementById('invoice-modal').classList.remove('hidden');
+        }
+
+        function openEditPaymentModal(billNo) {
+            const bills = JSON.parse(localStorage.getItem(STORAGE_BILLS_KEY) || '[]');
+            const bill = bills.find(b => b.billNo === billNo);
+            if (!bill) return;
+
+            document.getElementById('edit-pay-bill-no').value = bill.billNo;
+            document.getElementById('edit-pay-amount').value = bill.customerPayment;
+            document.getElementById('edit-pay-remarks').value = bill.remarks === 'No remarks' ? '' : bill.remarks;
+            document.getElementById('edit-pay-info').innerHTML = `
+                <div>Bill No: <strong>${bill.billNo}</strong> &bull; Customer: <strong>${bill.customerName}</strong></div>
+                <div>Total Bill: <strong>₹${formatCurrency(bill.totalBill)}</strong> &bull; Previous Due: <strong>₹${formatCurrency(bill.previousDue)}</strong></div>
+            `;
+            document.getElementById('edit-payment-modal').classList.remove('hidden');
+        }
+
+        function closeEditPaymentModal() {
+            document.getElementById('edit-payment-modal').classList.add('hidden');
+        }
+
+        function saveUpdatedPayment(event) {
+            event.preventDefault();
+            const billNo = document.getElementById('edit-pay-bill-no').value;
+            const newPay = parseFloat(document.getElementById('edit-pay-amount').value) || 0;
+            const newRemarks = document.getElementById('edit-pay-remarks').value.trim() || 'No remarks';
+
+            const bills = JSON.parse(localStorage.getItem(STORAGE_BILLS_KEY) || '[]');
+            const idx = bills.findIndex(b => b.billNo === billNo);
+            if (idx > -1) {
+                bills[idx].customerPayment = newPay;
+                bills[idx].currentDue = bills[idx].totalBill - newPay;
+                bills[idx].totalDue = bills[idx].currentDue + (parseFloat(bills[idx].previousDue) || 0);
+                bills[idx].remarks = newRemarks;
+                localStorage.setItem(STORAGE_BILLS_KEY, JSON.stringify(bills));
+                showToast(`Updated payment for ${billNo}`);
+            }
+            closeEditPaymentModal();
+            renderAdminBills();
+        }
+
+        function requestDeleteBill(billNo) {
+            pendingDeleteBillNo = billNo;
+            renderAdminBills();
+            setTimeout(() => {
+                if (pendingDeleteBillNo === billNo) {
+                    pendingDeleteBillNo = null;
+                    renderAdminBills();
+                }
+            }, 4000);
+        }
+
+        function confirmDeleteBill(billNo) {
+            let bills = JSON.parse(localStorage.getItem(STORAGE_BILLS_KEY) || '[]');
+            bills = bills.filter(b => b.billNo !== billNo);
+            localStorage.setItem(STORAGE_BILLS_KEY, JSON.stringify(bills));
+            pendingDeleteBillNo = null;
+            updateBillBadges();
+            renderAdminBills();
+            showToast(`Deleted ${billNo}`);
+        }
+
+        function exportFilteredBillsCSV() {
+            const filtered = getFilteredBills();
+            if (filtered.length === 0) {
+                showToast('No bills to export.', 'error');
+                return;
+            }
+            const headers = ['Bill No', 'Date', 'Customer Name', 'Mobile', 'Address', 'Products', 'Total Bill', 'Paid', 'Current Due', 'Previous Due', 'Total Due', 'Remarks'];
+            const rows = filtered.map(b => {
+                const prods = b.items.map(i => `${i.name} (${i.qty}x${i.price})`).join('; ');
+                return [
+                    b.billNo, formatDisplayDate(b.billingDate), b.customerName, b.customerMobile,
+                    b.customerAddress, prods, formatCurrency(b.totalBill), formatCurrency(b.customerPayment),
+                    formatCurrency(b.currentDue), formatCurrency(b.previousDue), formatCurrency(b.totalDue), b.remarks
+                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+            });
+
+            const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+            const link = document.createElement('a');
+            link.setAttribute('href', encodeURI(csv));
+            link.setAttribute('download', `Joyram_Chanachur_Bills_${new Date().toISOString().slice(0, 10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('Excel / CSV Downloaded!');
+        }
+    </script>
+</body>
+</html>
